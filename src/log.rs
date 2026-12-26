@@ -94,7 +94,8 @@ impl LogEntry {
 
 /// The pattern every valid line must match, with capture groups:
 /// 1 = date, 2 = time, 3 = level, 4 = message.
-pub const LOG_LINE_PATTERN: &str = r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (INFO|WARN|ERROR) (.+)$";
+pub const LOG_LINE_PATTERN: &str =
+    r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (INFO|WARN|ERROR) (.+)$";
 
 /// Parse one line. Returns `None` if the line is malformed.
 ///

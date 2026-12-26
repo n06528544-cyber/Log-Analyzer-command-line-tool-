@@ -135,8 +135,8 @@ pub fn analyze_files<P: AsRef<Path>>(
         // discards it before the next read. A 10 GB file uses the same
         // memory as a 10 KB one.
         for line in reader.lines() {
-            let line = line
-                .with_context(|| format!("could not read log file '{}'", path.display()))?;
+            let line =
+                line.with_context(|| format!("could not read log file '{}'", path.display()))?;
 
             match parse_line(&line, &regex) {
                 Some(entry) => {
@@ -299,10 +299,7 @@ this line is not a log line
 
     #[test]
     fn several_files_are_combined_into_one_report() {
-        let first = write_temp_log(
-            "multi-a",
-            "2026-12-26 10:05:40 ERROR Database timeout\n",
-        );
+        let first = write_temp_log("multi-a", "2026-12-26 10:05:40 ERROR Database timeout\n");
         let second = write_temp_log(
             "multi-b",
             "\

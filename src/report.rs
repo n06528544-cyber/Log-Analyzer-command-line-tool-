@@ -85,11 +85,7 @@ pub fn render_text<P: AsRef<Path>>(
 }
 
 /// Render the report as pretty-printed JSON (2-space indent).
-pub fn render_json(
-    stats: &LogStats,
-    level_filter: Option<LogLevel>,
-    top: usize,
-) -> Result<String> {
+pub fn render_json(stats: &LogStats, level_filter: Option<LogLevel>, top: usize) -> Result<String> {
     let report = build_report(stats, level_filter, top);
     // Serialising this plain data cannot fail in practice, but we still
     // return it as a Result instead of unwrap()ing: errors belong to the

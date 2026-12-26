@@ -186,21 +186,22 @@ this line is not a log line
     #[test]
     fn counts_totals_errors_and_skipped_lines() {
         let path = write_temp_log("counts", SAMPLE);
-        let stats = analyze_files(&[path.clone()], None).expect("valid temp file");
+        let files = [path];
+        let stats = analyze_files(&files, None).expect("valid temp file");
 
         assert_eq!(stats.total_entries, 7);
         assert_eq!(stats.errors, 3);
         assert_eq!(stats.skipped_lines, 1);
 
-        remove_temp_log(&path);
+        remove_temp_log(&files[0]);
     }
 
     #[test]
     fn level_filter_counts_only_matching_entries() {
         let path = write_temp_log("filter", SAMPLE);
+        let files = [path];
 
-        let errors_only =
-            analyze_files(&[path.clone()], Some(LogLevel::Error)).expect("valid temp file");
+        let errors_only = analyze_files(&files, Some(LogLevel::Error)).expect("valid temp file");
         assert_eq!(errors_only.total_entries, 3);
         assert_eq!(errors_only.errors, 3);
         // Skipped lines have no level, so they are always counted.
@@ -213,18 +214,18 @@ this line is not a log line
             }]
         );
 
-        let info_only =
-            analyze_files(&[path.clone()], Some(LogLevel::Info)).expect("valid temp file");
+        let info_only = analyze_files(&files, Some(LogLevel::Info)).expect("valid temp file");
         assert_eq!(info_only.total_entries, 3);
         assert_eq!(info_only.errors, 0);
 
-        remove_temp_log(&path);
+        remove_temp_log(&files[0]);
     }
 
     #[test]
     fn top_messages_are_sorted_with_alphabetical_tie_break() {
         let path = write_temp_log("top", SAMPLE);
-        let stats = analyze_files(&[path.clone()], None).expect("valid temp file");
+        let files = [path];
+        let stats = analyze_files(&files, None).expect("valid temp file");
 
         // "Database timeout" appears 3 times, "Server started" 2 times,
         // and "Disk space low" / "User alice logged in" once each.
@@ -252,7 +253,7 @@ this line is not a log line
         assert!(stats.top_messages(0).is_empty());
         assert_eq!(stats.top_messages(100).len(), 4);
 
-        remove_temp_log(&path);
+        remove_temp_log(&files[0]);
     }
 
     #[test]
@@ -264,7 +265,8 @@ this line is not a log line
 2026-12-26 11:06:00 INFO Same later hour again
 ";
         let path = write_temp_log("hours", contents);
-        let stats = analyze_files(&[path.clone()], None).expect("valid temp file");
+        let files = [path];
+        let stats = analyze_files(&files, None).expect("valid temp file");
 
         assert_eq!(
             stats.entries_per_hour(),
@@ -280,13 +282,14 @@ this line is not a log line
             ]
         );
 
-        remove_temp_log(&path);
+        remove_temp_log(&files[0]);
     }
 
     #[test]
     fn empty_file_yields_zeroes() {
         let path = write_temp_log("empty", "");
-        let stats = analyze_files(&[path.clone()], None).expect("empty file is valid input");
+        let files = [path];
+        let stats = analyze_files(&files, None).expect("empty file is valid input");
 
         assert_eq!(stats.total_entries, 0);
         assert_eq!(stats.errors, 0);
@@ -294,7 +297,7 @@ this line is not a log line
         assert!(stats.top_messages(3).is_empty());
         assert!(stats.entries_per_hour().is_empty());
 
-        remove_temp_log(&path);
+        remove_temp_log(&files[0]);
     }
 
     #[test]
@@ -309,8 +312,8 @@ garbage line
 ",
         );
 
-        let stats =
-            analyze_files(&[first.clone(), second.clone()], None).expect("valid temp files");
+        let files = [first, second];
+        let stats = analyze_files(&files, None).expect("valid temp files");
 
         assert_eq!(stats.total_entries, 3);
         assert_eq!(stats.errors, 2);
@@ -323,8 +326,8 @@ garbage line
             }]
         );
 
-        remove_temp_log(&first);
-        remove_temp_log(&second);
+        remove_temp_log(&files[0]);
+        remove_temp_log(&files[1]);
     }
 
     #[test]

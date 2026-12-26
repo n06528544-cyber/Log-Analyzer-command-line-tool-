@@ -1,0 +1,127 @@
+===== CLIPPY -D warnings (short) =====
+[1m[92m    Updating[0m crates.io index
+[1m[92m Downloading[0m crates ...
+[1m[92m  Downloaded[0m anstyle-query v1.1.6
+[1m[92m  Downloaded[0m anstream v1.0.1
+[1m[92m  Downloaded[0m anstyle-parse v1.0.1
+[1m[92m  Downloaded[0m anstyle v1.0.15
+[1m[92m  Downloaded[0m utf8parse v0.2.2
+[1m[92m  Downloaded[0m colorchoice v1.0.6
+[1m[92m  Downloaded[0m itoa v1.0.19
+[1m[92m  Downloaded[0m heck v0.5.0
+[1m[92m  Downloaded[0m clap_lex v1.1.2
+[1m[92m  Downloaded[0m is_terminal_polyfill v1.70.2
+[1m[92m  Downloaded[0m strsim v0.11.1
+[1m[92m  Downloaded[0m quote v1.0.47
+[1m[92m  Downloaded[0m zmij v1.0.23
+[1m[92m  Downloaded[0m clap_derive v4.6.9
+[1m[92m  Downloaded[0m unicode-ident v1.0.27
+[1m[92m  Downloaded[0m serde_derive v1.0.230
+[1m[92m  Downloaded[0m serde_core v1.0.230
+[1m[92m  Downloaded[0m clap v4.6.10
+[1m[92m  Downloaded[0m anyhow v1.0.105
+[1m[92m  Downloaded[0m proc-macro2 v1.0.109
+[1m[92m  Downloaded[0m memchr v2.8.4
+[1m[92m  Downloaded[0m serde v1.0.230
+[1m[92m  Downloaded[0m aho-corasick v1.1.5
+[1m[92m  Downloaded[0m clap_builder v4.6.10
+[1m[92m  Downloaded[0m serde_json v1.0.157
+[1m[92m  Downloaded[0m regex v1.13.2
+[1m[92m  Downloaded[0m syn v3.0.10
+[1m[92m  Downloaded[0m regex-syntax v0.8.12
+[1m[92m  Downloaded[0m regex-automata v0.4.19
+[1m[92m   Compiling[0m proc-macro2 v1.0.109
+[1m[92m   Compiling[0m unicode-ident v1.0.27
+[1m[92m   Compiling[0m quote v1.0.47
+[1m[92m   Compiling[0m serde_core v1.0.230
+[1m[92m    Checking[0m utf8parse v0.2.2
+[1m[92m    Checking[0m memchr v2.8.4
+[1m[92m    Checking[0m anstyle-parse v1.0.1
+[1m[92m    Checking[0m colorchoice v1.0.6
+[1m[92m    Checking[0m anstyle-query v1.1.6
+[1m[92m    Checking[0m is_terminal_polyfill v1.70.2
+[1m[92m   Compiling[0m zmij v1.0.23
+[1m[92m    Checking[0m anstyle v1.0.15
+[1m[92m    Checking[0m anstream v1.0.1
+[1m[92m    Checking[0m aho-corasick v1.1.5
+[1m[92m    Checking[0m regex-syntax v0.8.12
+[1m[92m   Compiling[0m syn v3.0.10
+[1m[92m   Compiling[0m anyhow v1.0.105
+[1m[92m   Compiling[0m serde_json v1.0.157
+[1m[92m    Checking[0m clap_lex v1.1.2
+[1m[92m   Compiling[0m serde v1.0.230
+[1m[92m    Checking[0m strsim v0.11.1
+[1m[92m   Compiling[0m heck v0.5.0
+[1m[92m    Checking[0m clap_builder v4.6.10
+[1m[92m    Checking[0m regex-automata v0.4.19
+[1m[92m    Checking[0m itoa v1.0.19
+[1m[92m    Checking[0m regex v1.13.2
+[1m[92m   Compiling[0m serde_derive v1.0.230
+[1m[92m   Compiling[0m clap_derive v4.6.9
+[1m[92m    Checking[0m clap v4.6.10
+[1m[92m    Checking[0m log-analyzer v1.0.0 (/home/runner/work/Log-Analyzer-command-line-tool-/Log-Analyzer-command-line-tool-)
+src/analyze.rs:189:35: [1m[91merror[0m: unnecessary use of `clone` to create a slice from a reference: help: try: `std::slice::from_ref(&path)`
+src/analyze.rs:203:27: [1m[91merror[0m: unnecessary use of `clone` to create a slice from a reference: help: try: `std::slice::from_ref(&path)`
+src/analyze.rs:217:27: [1m[91merror[0m: unnecessary use of `clone` to create a slice from a reference: help: try: `std::slice::from_ref(&path)`
+src/analyze.rs:227:35: [1m[91merror[0m: unnecessary use of `clone` to create a slice from a reference: help: try: `std::slice::from_ref(&path)`
+src/analyze.rs:267:35: [1m[91merror[0m: unnecessary use of `clone` to create a slice from a reference: help: try: `std::slice::from_ref(&path)`
+src/analyze.rs:289:35: [1m[91merror[0m: unnecessary use of `clone` to create a slice from a reference: help: try: `std::slice::from_ref(&path)`
+[1m[91merror[0m: could not compile `log-analyzer` (bin "log-analyzer" test) due to 6 previous errors
+===== CARGO TEST =====
+[1m[92m   Compiling[0m utf8parse v0.2.2
+[1m[92m   Compiling[0m memchr v2.8.4
+[1m[92m   Compiling[0m anstyle-query v1.1.6
+[1m[92m   Compiling[0m colorchoice v1.0.6
+[1m[92m   Compiling[0m anstyle-parse v1.0.1
+[1m[92m   Compiling[0m is_terminal_polyfill v1.70.2
+[1m[92m   Compiling[0m anstyle v1.0.15
+[1m[92m   Compiling[0m serde_core v1.0.230
+[1m[92m   Compiling[0m regex-syntax v0.8.12
+[1m[92m   Compiling[0m anstream v1.0.1
+[1m[92m   Compiling[0m aho-corasick v1.1.5
+[1m[92m   Compiling[0m clap_lex v1.1.2
+[1m[92m   Compiling[0m strsim v0.11.1
+[1m[92m   Compiling[0m clap_builder v4.6.10
+[1m[92m   Compiling[0m regex-automata v0.4.19
+[1m[92m   Compiling[0m zmij v1.0.23
+[1m[92m   Compiling[0m itoa v1.0.19
+[1m[92m   Compiling[0m clap v4.6.10
+[1m[92m   Compiling[0m serde_json v1.0.157
+[1m[92m   Compiling[0m serde v1.0.230
+[1m[92m   Compiling[0m anyhow v1.0.105
+[1m[92m   Compiling[0m regex v1.13.2
+[1m[92m   Compiling[0m log-analyzer v1.0.0 (/home/runner/work/Log-Analyzer-command-line-tool-/Log-Analyzer-command-line-tool-)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 5.35s
+[1m[92m     Running[0m unittests src/main.rs (target/debug/build/log-analyzer/7138439a003b8966/out/log_analyzer-7138439a003b8966)
+
+running 17 tests
+test analyze::tests::empty_file_yields_zeroes ... ok
+test analyze::tests::entries_per_hour_come_out_in_time_order ... ok
+test analyze::tests::counts_totals_errors_and_skipped_lines ... ok
+test analyze::tests::missing_file_is_an_error_not_a_panic ... ok
+test log::tests::level_display_is_upper_case ... ok
+test log::tests::level_from_str_is_case_insensitive ... ok
+test analyze::tests::level_filter_counts_only_matching_entries ... ok
+test analyze::tests::several_files_are_combined_into_one_report ... ok
+test analyze::tests::top_messages_are_sorted_with_alphabetical_tie_break ... ok
+test report::tests::empty_stats_render_none_placeholders ... ok
+test report::tests::json_level_filter_is_null_when_not_set ... ok
+test report::tests::json_report_has_the_expected_fields ... ok
+test report::tests::text_report_shows_level_filter_when_set ... ok
+test report::tests::text_report_shows_totals_top_messages_and_hours ... ok
+test log::tests::parses_info_and_warn_lines ... ok
+test log::tests::parses_a_valid_error_line ... ok
+test log::tests::rejects_lines_that_do_not_match_the_format ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+[1m[92m     Running[0m tests/cli.rs (target/debug/build/log-analyzer/3f8e1a31e883a4ea/out/cli-3f8e1a31e883a4ea)
+
+running 4 tests
+test no_arguments_shows_usage_and_fails ... ok
+test json_mode_and_level_filter_work_together ... ok
+test missing_file_exits_non_zero_with_a_helpful_message ... ok
+test text_mode_prints_the_report ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

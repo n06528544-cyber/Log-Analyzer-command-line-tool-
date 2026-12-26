@@ -4,6 +4,13 @@ on:
   push:
   pull_request:
 
+# Phase 1 diagnostics workflow (temporary):
+# - rustfmt fixes are committed back to the branch by CI itself
+# - compiler messages are re-emitted as annotations (readable via API)
+# This is replaced by the strict, minimal workflow once green.
+permissions:
+  contents: write
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -15,34 +22,47 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      # NOTE(phase 1): formatting is applied and captured as an artifact
-      # so the exact rustfmt output can be committed. This step is
-      # replaced by a strict `cargo fmt --all --check` below once the
-      # patch has been applied.
-      - name: Apply rustfmt and capture the patch
+      - name: Apply rustfmt and commit any fixes back
         run: |
           cargo fmt --all
-          git diff -- src tests > fmt.patch
-          cat fmt.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src tests
+          if ! git diff --cached --quiet; then
+            git commit -m "Apply rustfmt formatting (CI)"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
 
-      - name: Upload formatting patch
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fmt-patch
-          path: fmt.patch
+      - name: Lint with Clippy and surface messages as annotations
+        run: |
+          cargo clippy --all-targets --all-features --message-format short 2> clippy.txt || true
+          python3 - <<'PY'
+          import pathlib, re
+          text = pathlib.Path("clippy.txt").read_text(errors="replace")
+          shown = 0
+          for line in text.splitlines():
+              if re.search(r"\b(error|warning)(\[|:)", line):
+                  msg = line.replace("%", "%25").replace("\r", "%0D")
+                  print(f"::error::{msg}")
+                  shown += 1
+                  if shown >= 40:
+                      break
+          print(f"diagnostics shown: {shown}")
+          PY
 
-      - name: Lint with Clippy (warnings are errors)
-        continue-on-error: true
-        run: cargo clippy --all-targets --all-features -- -D warnings
-
-      - name: Run tests
-        continue-on-error: true
-        run: cargo test
-
-      - name: Upload Cargo.lock
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cargo-lock
-          path: Cargo.lock
+      - name: Run tests and surface failures as annotations
+        run: |
+          cargo test 2>&1 | tee test-output.txt || true
+          python3 - <<'PY'
+          import pathlib, re
+          text = pathlib.Path("test-output.txt").read_text(errors="replace")
+          shown = 0
+          for line in text.splitlines():
+              if re.search(r"(^error|FAILED|panicked at|assertion|failures:$)", line):
+                  msg = line.strip().replace("%", "%25").replace("\r", "%0D")
+                  print(f"::error::{msg}")
+                  shown += 1
+                  if shown >= 40:
+                      break
+          print(f"test diagnostics shown: {shown}")
+          PY

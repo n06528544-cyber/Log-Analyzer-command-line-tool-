@@ -141,8 +141,12 @@ impl Filters<'_> {
     /// an entry exactly at `since` or exactly at `until` is counted.
     fn accepts(&self, entry: &LogEntry) -> bool {
         self.level.is_none_or(|want| entry.level == want)
-            && self.since.is_none_or(|since| entry.timestamp.as_str() >= since)
-            && self.until.is_none_or(|until| entry.timestamp.as_str() <= until)
+            && self
+                .since
+                .is_none_or(|since| entry.timestamp.as_str() >= since)
+            && self
+                .until
+                .is_none_or(|until| entry.timestamp.as_str() <= until)
     }
 }
 
@@ -386,10 +390,7 @@ this line is not a log line
         let result = analyze_files(&files, inverted);
         let message = format!("{result:?}");
         assert!(result.is_err());
-        assert!(
-            message.contains("is after --until"),
-            "got: {message}"
-        );
+        assert!(message.contains("is after --until"), "got: {message}");
 
         remove_temp_log(&files[0]);
     }

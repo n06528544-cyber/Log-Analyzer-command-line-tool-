@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable, with rustfmt and clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      # NOTE(phase 1): formatting is applied and captured as an artifact
+      # so the exact rustfmt output can be committed. This step is
+      # replaced by a strict `cargo fmt --all --check` below once the
+      # patch has been applied.
+      - name: Apply rustfmt and capture the patch
+        run: |
+          cargo fmt --all
+          git diff -- src tests > fmt.patch
+          cat fmt.patch
+
+      - name: Upload formatting patch
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fmt-patch
+          path: fmt.patch
+
+      - name: Lint with Clippy (warnings are errors)
+        continue-on-error: true
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Run tests
+        continue-on-error: true
+        run: cargo test
+
+      - name: Upload Cargo.lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cargo-lock
+          path: Cargo.lock

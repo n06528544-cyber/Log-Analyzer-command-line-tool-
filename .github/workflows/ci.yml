@@ -4,10 +4,8 @@ on:
   push:
   pull_request:
 
-# TEMPORARY diagnostics phase: `write` lets CI commit the diagnostics
-# file back to the branch. Removed once the strict workflow is green.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   check:
@@ -23,22 +21,11 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all --check
 
-      - name: Capture clippy and test output to a diagnostics file
-        run: |
-          {
-            echo "===== CLIPPY (message-format short) ====="
-            cargo clippy --all-targets --all-features --message-format short 2>&1 || true
-            echo "===== CARGO TEST ====="
-            cargo test 2>&1 || true
-          } > ci-diagnostics.txt
-          wc -l ci-diagnostics.txt
+      - name: Lint with Clippy (warnings are errors)
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
-      - name: Commit diagnostics back to the branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add ci-diagnostics.txt
-          if ! git diff --cached --quiet; then
-            git commit -m "CI diagnostics output (temporary)"
-            git push origin HEAD:${{ github.ref_name }}
-          fi
+      - name: Run tests
+        run: cargo test
+
+      - name: Build release binary
+        run: cargo build --release

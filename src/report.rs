@@ -98,6 +98,7 @@ pub fn render_json(stats: &LogStats, level_filter: Option<LogLevel>, top: usize)
 mod tests {
     use super::*;
     use crate::log::LogEntry;
+    use std::path::PathBuf;
 
     fn sample_stats() -> LogStats {
         let mut stats = LogStats::default();
@@ -139,14 +140,18 @@ mod tests {
     #[test]
     fn text_report_shows_level_filter_when_set() {
         let stats = sample_stats();
-        let text = render_text(&stats, &[], Some(LogLevel::Error), 3);
+        // An empty slice needs a type annotation: with a generic
+        // `files: &[P]` parameter, `&[]` alone leaves P ambiguous.
+        let no_files: Vec<PathBuf> = Vec::new();
+        let text = render_text(&stats, &no_files, Some(LogLevel::Error), 3);
         assert!(text.contains("Level filter: ERROR"), "got:\n{text}");
     }
 
     #[test]
     fn empty_stats_render_none_placeholders() {
         let stats = LogStats::default();
-        let text = render_text(&stats, &[], None, 3);
+        let no_files: Vec<PathBuf> = Vec::new();
+        let text = render_text(&stats, &no_files, None, 3);
         assert!(text.contains("Total entries: 0"), "got:\n{text}");
         assert!(text.contains("  (none)"), "got:\n{text}");
     }

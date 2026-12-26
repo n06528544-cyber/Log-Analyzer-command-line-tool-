@@ -37,6 +37,16 @@ struct Cli {
     #[arg(long, value_name = "LEVEL")]
     level: Option<LogLevel>,
 
+    /// Only count entries at or after this timestamp (inclusive),
+    /// e.g. "2026-12-26 10:00:00".
+    #[arg(long, value_name = "SINCE")]
+    since: Option<String>,
+
+    /// Only count entries at or before this timestamp (inclusive),
+    /// e.g. "2026-12-26 11:00:00".
+    #[arg(long, value_name = "UNTIL")]
+    until: Option<String>,
+
     /// Number of most frequent messages to show.
     #[arg(long, value_name = "N", default_value_t = 3)]
     top: usize,
@@ -49,13 +59,23 @@ struct Cli {
 fn run() -> Result<()> {
     let cli = Cli::parse();
 
+    // Build the filter view over the CLI's own data: `as_deref()`
+    // turns `Option<String>` into `Option<&str>`, so nothing is cloned
+    // and `cli` remains the single owner of the argument strings.
+    // (`level` is Copy, so it is simply copied out.)
+    let filters = analyze::Filters {
+        level: cli.level,
+        since: cli.since.as_deref(),
+        until: cli.until.as_deref(),
+    };
+
     // `&cli.files` lends the vector to the analyzer; `cli` still owns it.
-    let stats = analyze::analyze_files(&cli.files, cli.level)?;
+    let stats = analyze::analyze_files(&cli.files, filters)?;
 
     let output = if cli.json {
-        report::render_json(&stats, cli.level, cli.top)?
+        report::render_json(&stats, filters, cli.top)?
     } else {
-        report::render_text(&stats, &cli.files, cli.level, cli.top)
+        report::render_text(&stats, &cli.files, filters, cli.top)
     };
 
     println!("{output}");

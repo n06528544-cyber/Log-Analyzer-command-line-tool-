@@ -10,11 +10,11 @@ use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use regex::Regex;
 use serde::Serialize;
 
-use crate::log::{parse_line, LogEntry, LogLevel, LOG_LINE_PATTERN};
+use crate::log::{is_valid_timestamp, parse_line, LogEntry, LogLevel, LOG_LINE_PATTERN};
 
 /// How often one message text occurred.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -100,23 +100,71 @@ impl LogStats {
     }
 }
 
+/// Which entries to count. Every field is optional: `None` means
+/// "no restriction".
+///
+/// `since`/`until` are timestamp strings in the log's own format
+/// (`YYYY-MM-DD HH:MM:SS`). Because every field is zero-padded,
+/// lexicographic string order *is* chronological order, so comparing
+/// timestamps as strings is exact — no date library, no allocation.
+///
+/// The struct borrows the caller's strings (`&'a str`): filters are
+/// built from CLI arguments in `main` and only live for the run.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Filters<'a> {
+    pub level: Option<LogLevel>,
+    pub since: Option<&'a str>,
+    pub until: Option<&'a str>,
+}
+
+impl Filters<'_> {
+    /// Reject unusable filter values before any file is opened:
+    /// malformed timestamp shapes, and a `since` that is after `until`.
+    fn validate(&self) -> Result<()> {
+        for (flag, value) in [("--since", self.since), ("--until", self.until)] {
+            let Some(value) = value else {
+                continue;
+            };
+            if !is_valid_timestamp(value) {
+                bail!("invalid {flag} timestamp '{value}': expected YYYY-MM-DD HH:MM:SS");
+            }
+        }
+        if let (Some(since), Some(until)) = (self.since, self.until) {
+            if since > until {
+                bail!("invalid date range: --since '{since}' is after --until '{until}'");
+            }
+        }
+        Ok(())
+    }
+
+    /// Does this entry pass all active filters? Bounds are inclusive:
+    /// an entry exactly at `since` or exactly at `until` is counted.
+    fn accepts(&self, entry: &LogEntry) -> bool {
+        self.level.is_none_or(|want| entry.level == want)
+            && self.since.is_none_or(|since| entry.timestamp.as_str() >= since)
+            && self.until.is_none_or(|until| entry.timestamp.as_str() <= until)
+    }
+}
+
 /// Analyze `paths` (one or many files) and combine everything into a
 /// single [`LogStats`].
 ///
 /// Useful for interviews — every signature tells an ownership story:
 /// * `paths: &[P]` borrows the caller's list; we don't own the CLI args.
 ///   `P: AsRef<Path>` lets callers pass `PathBuf`, `&Path` or `&str` lists.
-/// * `level_filter: Option<LogLevel>` is `Copy`, so passing it costs nothing.
+/// * `filters: Filters<'_>` is `Copy` (an enum plus two string slices),
+///   so passing it costs nothing and the CLI keeps owning the strings.
 /// * Files are processed one at a time, streaming, so only one file
 ///   handle is open at any moment.
 ///
-/// Filtering semantics: when a level filter is set, only entries of that
-/// level are counted at all (total, errors, top messages, per-hour).
-/// Malformed lines have no level, so they are always counted as skipped.
-pub fn analyze_files<P: AsRef<Path>>(
-    paths: &[P],
-    level_filter: Option<LogLevel>,
-) -> Result<LogStats> {
+/// Filtering semantics: only entries passing *all* active filters are
+/// counted at all (total, errors, top messages, per-hour). Date bounds
+/// are inclusive. Malformed lines have no level or timestamp, so they
+/// can never be filtered and are always counted as skipped.
+pub fn analyze_files<P: AsRef<Path>>(paths: &[P], filters: Filters<'_>) -> Result<LogStats> {
+    // Bad filter values are a usage error: fail fast, before opening
+    // any file, with a message naming the offending flag.
+    filters.validate()?;
     // Compile the pattern ONCE and reuse it for every line of every file.
     // Regexes are comparatively expensive to build, and `&Regex` can be
     // shared freely because using it needs no mutable access.
@@ -140,7 +188,7 @@ pub fn analyze_files<P: AsRef<Path>>(
 
             match parse_line(&line, &regex) {
                 Some(entry) => {
-                    if level_filter.is_none_or(|want| entry.level == want) {
+                    if filters.accepts(&entry) {
                         stats.record(entry);
                     }
                 }
@@ -183,11 +231,21 @@ this line is not a log line
 2026-12-26 11:09:20 INFO Server started
 ";
 
+    // One entry just before, exactly on, inside, exactly on and just
+    // after a 10:00:00–11:00:00 window: built for boundary tests.
+    const RANGE_SAMPLE: &str = "\
+2026-12-26 09:59:59 INFO Before since
+2026-12-26 10:00:00 INFO Exactly since
+2026-12-26 10:30:00 ERROR Inside range
+2026-12-26 11:00:00 WARN Exactly until
+2026-12-26 11:00:01 ERROR After until
+";
+
     #[test]
     fn counts_totals_errors_and_skipped_lines() {
         let path = write_temp_log("counts", SAMPLE);
         let files = [path];
-        let stats = analyze_files(&files, None).expect("valid temp file");
+        let stats = analyze_files(&files, Filters::default()).expect("valid temp file");
 
         assert_eq!(stats.total_entries, 7);
         assert_eq!(stats.errors, 3);
@@ -201,7 +259,11 @@ this line is not a log line
         let path = write_temp_log("filter", SAMPLE);
         let files = [path];
 
-        let errors_only = analyze_files(&files, Some(LogLevel::Error)).expect("valid temp file");
+        let error_filter = Filters {
+            level: Some(LogLevel::Error),
+            ..Filters::default()
+        };
+        let errors_only = analyze_files(&files, error_filter).expect("valid temp file");
         assert_eq!(errors_only.total_entries, 3);
         assert_eq!(errors_only.errors, 3);
         // Skipped lines have no level, so they are always counted.
@@ -214,9 +276,120 @@ this line is not a log line
             }]
         );
 
-        let info_only = analyze_files(&files, Some(LogLevel::Info)).expect("valid temp file");
+        let info_filter = Filters {
+            level: Some(LogLevel::Info),
+            ..Filters::default()
+        };
+        let info_only = analyze_files(&files, info_filter).expect("valid temp file");
         assert_eq!(info_only.total_entries, 3);
         assert_eq!(info_only.errors, 0);
+
+        remove_temp_log(&files[0]);
+    }
+
+    #[test]
+    fn date_range_bounds_are_inclusive() {
+        let path = write_temp_log("range", RANGE_SAMPLE);
+        let files = [path];
+        let filters = Filters {
+            since: Some("2026-12-26 10:00:00"),
+            until: Some("2026-12-26 11:00:00"),
+            ..Filters::default()
+        };
+        let stats = analyze_files(&files, filters).expect("valid filters and file");
+
+        // "Exactly since" and "Exactly until" count; the entries one
+        // second outside the window do not.
+        assert_eq!(stats.total_entries, 3);
+        assert_eq!(stats.errors, 1);
+        assert_eq!(stats.skipped_lines, 0);
+        assert_eq!(
+            stats.entries_per_hour(),
+            vec![
+                HourCount {
+                    hour: "2026-12-26 10".to_string(),
+                    count: 2,
+                },
+                HourCount {
+                    hour: "2026-12-26 11".to_string(),
+                    count: 1,
+                },
+            ]
+        );
+
+        remove_temp_log(&files[0]);
+    }
+
+    #[test]
+    fn since_only_and_until_only_filters_work() {
+        let path = write_temp_log("range-open", RANGE_SAMPLE);
+        let files = [path];
+
+        let since_only = Filters {
+            since: Some("2026-12-26 11:00:00"),
+            ..Filters::default()
+        };
+        let stats = analyze_files(&files, since_only).expect("valid filters and file");
+        assert_eq!(stats.total_entries, 2); // "Exactly until" + "After until"
+
+        let until_only = Filters {
+            until: Some("2026-12-26 10:00:00"),
+            ..Filters::default()
+        };
+        let stats = analyze_files(&files, until_only).expect("valid filters and file");
+        assert_eq!(stats.total_entries, 2); // "Before since" + "Exactly since"
+
+        remove_temp_log(&files[0]);
+    }
+
+    #[test]
+    fn date_range_combines_with_level_filter() {
+        let path = write_temp_log("range-level", RANGE_SAMPLE);
+        let files = [path];
+        let filters = Filters {
+            level: Some(LogLevel::Error),
+            since: Some("2026-12-26 10:00:00"),
+            until: Some("2026-12-26 11:00:00"),
+        };
+        let stats = analyze_files(&files, filters).expect("valid filters and file");
+
+        // Only "Inside range" is both an ERROR and inside the window:
+        // "After until" is excluded by date, "Exactly until" by level.
+        assert_eq!(stats.total_entries, 1);
+        assert_eq!(stats.errors, 1);
+
+        remove_temp_log(&files[0]);
+    }
+
+    #[test]
+    fn invalid_date_filters_are_rejected_with_helpful_messages() {
+        let path = write_temp_log("range-bad", RANGE_SAMPLE);
+        let files = [path];
+
+        let bad_shape = Filters {
+            since: Some("2026-12-26"),
+            ..Filters::default()
+        };
+        let result = analyze_files(&files, bad_shape);
+        let message = format!("{result:?}");
+        assert!(result.is_err());
+        assert!(
+            message.contains("invalid --since timestamp"),
+            "got: {message}"
+        );
+
+        let inverted = Filters {
+            since: Some("2026-12-26 11:00:00"),
+            until: Some("2026-12-26 10:00:00"),
+            ..Filters::default()
+        };
+        let result = analyze_files(&files, inverted);
+        let message = format!("{result:?}");
+        assert!(result.is_err());
+        assert!(
+            message.contains("is after --until"),
+            "got: {message}"
+        );
 
         remove_temp_log(&files[0]);
     }
@@ -225,7 +398,7 @@ this line is not a log line
     fn top_messages_are_sorted_with_alphabetical_tie_break() {
         let path = write_temp_log("top", SAMPLE);
         let files = [path];
-        let stats = analyze_files(&files, None).expect("valid temp file");
+        let stats = analyze_files(&files, Filters::default()).expect("valid temp file");
 
         // "Database timeout" appears 3 times, "Server started" 2 times,
         // and "Disk space low" / "User alice logged in" once each.
@@ -266,7 +439,7 @@ this line is not a log line
 ";
         let path = write_temp_log("hours", contents);
         let files = [path];
-        let stats = analyze_files(&files, None).expect("valid temp file");
+        let stats = analyze_files(&files, Filters::default()).expect("valid temp file");
 
         assert_eq!(
             stats.entries_per_hour(),
@@ -289,7 +462,7 @@ this line is not a log line
     fn empty_file_yields_zeroes() {
         let path = write_temp_log("empty", "");
         let files = [path];
-        let stats = analyze_files(&files, None).expect("empty file is valid input");
+        let stats = analyze_files(&files, Filters::default()).expect("empty file is valid input");
 
         assert_eq!(stats.total_entries, 0);
         assert_eq!(stats.errors, 0);
@@ -313,7 +486,7 @@ garbage line
         );
 
         let files = [first, second];
-        let stats = analyze_files(&files, None).expect("valid temp files");
+        let stats = analyze_files(&files, Filters::default()).expect("valid temp files");
 
         assert_eq!(stats.total_entries, 3);
         assert_eq!(stats.errors, 2);
@@ -333,7 +506,7 @@ garbage line
     #[test]
     fn missing_file_is_an_error_not_a_panic() {
         let missing = std::env::temp_dir().join("log-analyzer-test-does-not-exist.log");
-        let result = analyze_files(&[missing], None);
+        let result = analyze_files(&[missing], Filters::default());
 
         assert!(result.is_err());
         let message = format!("{result:?}");

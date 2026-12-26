@@ -17,13 +17,13 @@ the stage after it, which is what makes every stage testable on its own:
 
 ```text
 CLI args                     (src/main.rs, clap derive)
-   │  files: Vec<PathBuf>, level: Option<LogLevel>,
+   │  files: Vec<PathBuf>, level/since/until filters,
    │  top: usize, json: bool
    v
-analyze_files(&files, level) ── streaming stage (src/analyze.rs)
+analyze_files(&files, filters) ─ streaming stage (src/analyze.rs)
    │  for each file ─► BufReader ─► lines() ─► parse_line(&line, &regex)
    │       ├─ None (malformed) ─► stats.skipped_lines += 1
-   │       └─ Some(entry) ─► level filter? ─► stats.record(entry)
+   │       └─ Some(entry) ─► Filters::accepts? ─► stats.record(entry)
    v
 LogStats                     (the whole input, summarised)
    │  total_entries, errors, skipped_lines   (plain counters)
@@ -37,7 +37,7 @@ render_text / render_json    (src/report.rs) ─► String ─► stdout
 | --- | --- | --- |
 | `main.rs` | CLI definition, wiring, exit codes | `Cli`, `run()`, `main()` |
 | `log.rs` | "Is this line a log entry?" — pure parsing, no I/O | `LogLevel`, `LogEntry`, `parse_line`, `LOG_LINE_PATTERN` |
-| `analyze.rs` | "Read files, fold entries into totals" | `LogStats`, `MessageCount`, `HourCount`, `analyze_files` |
+| `analyze.rs` | "Read files, fold entries into totals" | `LogStats`, `MessageCount`, `HourCount`, `Filters`, `analyze_files` |
 | `report.rs` | "Turn totals into text or JSON" | `render_text`, `render_json` |
 
 Three design rules worth saying out loud in an interview:
@@ -165,6 +165,20 @@ and lends it to every `parse_line` call as `&Regex`. Regex construction
 is the expensive part; matching with `&re` is cheap and needs no
 mutating access, so sharing one borrow across the whole run is free.
 
+**`Filters`** bundles everything that decides whether an entry counts:
+an optional level plus optional `since`/`until` timestamp bounds. It is
+`Copy` and borrows the CLI's argument strings (`Option<&'a str>` built
+with `as_deref()` in `main`), so constructing it clones nothing.
+`filters.validate()` runs first in `analyze_files` — malformed shapes
+and inverted ranges are usage errors that fail fast, before any file is
+opened, with messages naming the offending flag. Then, per entry,
+`filters.accepts(&entry)` applies every active filter as plain string
+comparisons. That works because zero-padded `YYYY-MM-DD HH:MM:SS`
+timestamps sort lexicographically in chronological order — the format's
+invariant does the work of a date library, allocation-free. Bounds are
+inclusive: exactly-at-`since` and exactly-at-`until` entries count
+(tested with entries one second outside each bound).
+
 Each file is opened with `File::open(...).with_context(...)` and wrapped
 in a `BufReader`. `reader.lines()` then yields one owned `String` per
 iteration. The line is borrowed by `parse_line`, the resulting entry is
@@ -232,7 +246,9 @@ sentence and hide *why* the file couldn't be opened.
 | --- | --- | --- | --- |
 | `parse_line(&str, &Regex)` | two borrows | owned `LogEntry` | Input line is transient, output must outlive it; regex reused for thousands of lines |
 | `LogLevel::from_str(&str)` | borrow | owned `Result<LogLevel, String>` | `to_ascii_uppercase()` allocates a new `String`; caller's text untouched |
-| `analyze_files(&[P], Option<LogLevel>)` | borrow of path list; `Copy` filter | owned `LogStats` (wrapped in `Result`) | CLI owns args for the whole run; stats are newly built data |
+| `analyze_files(&[P], Filters<'_>)` | borrow of path list; `Copy` filter view (`&str` bounds into the CLI's strings) | owned `LogStats` (wrapped in `Result`) | CLI owns args for the whole run; stats are newly built data |
+| `Filters::accepts(&self, &LogEntry)` | two borrows, called per entry | `bool` | Borrowing the entry to test it, then the caller *moves* it into `record` — sequential, conflict-free |
+| `is_valid_timestamp(&str)` | borrow | `bool` | Shape-checks `--since`/`--until` with zero allocation, reusing the parser's definition of a timestamp |
 | `LogStats::record(LogEntry)` | **owns** the entry | `()` (mutates `self`) | Entry is dismantled into counters; message moves into the map, zero extra clone |
 | `top_messages(&self, …)` | borrow | owned `Vec<MessageCount>` | Stats must survive for other report sections; report data is its own snapshot |
 | `render_text(&LogStats, …)` | borrows | owned `String` | Rendering must not consume the data; the string is the product |
@@ -329,6 +345,7 @@ An empty file yields zeroes and `(none)` placeholders — run
 ```console
 cargo run -- samples/app.log                        # quick run (debug)
 cargo run -- samples/app.log --level ERROR --top 5  # filtered, top 5
+cargo run -- samples/app.log --since "2026-12-26 10:10:00" --until "2026-12-26 11:10:00"
 cargo run -- samples/app.log samples/db.log         # multi-file report
 cargo run -q -- samples/app.log --json              # JSON only, quiet cargo
 cargo test                                          # all tests
@@ -356,11 +373,11 @@ output format, update README examples *and* the tests that pin them.
 
 ## 8. Make it your own — pick your personal feature
 
-The core spec is implemented, including one worked personal feature
-(**Option A**) so the repo is complete and testable today. Read all
-three, then tell me your choice: we will either deepen A together
-(per-file breakdown, explaining it until you can whiteboard it) or
-build B/C step by step with you driving the design decisions.
+The core spec is implemented, including **Option A** (multi-file) as a
+worked example and **Option B** (date-range filtering) — the feature
+chosen for this project, implemented and tested end to end. Option C
+(keyword search) remains designed below as the next step whenever you
+want it.
 
 ### Option A — Analyse several files at once ✅ implemented as the worked example
 
@@ -377,23 +394,40 @@ cargo run -- samples/app.log samples/db.log
   case; generic `P: AsRef<Path>` so `PathBuf`/`&Path`/`&str` all work.
 - **Test:** `several_files_are_combined_into_one_report`.
 
-### Option B — Date/time range filter (`--since` / `--until`)
+### Option B — Date/time range filter (`--since` / `--until`) ✅ chosen & implemented
 
 ```console
-cargo run -- samples/app.log --since "2026-12-26 10:00:00" --until "2026-12-26 11:59:59"
+cargo run -- samples/app.log --since "2026-12-26 10:10:00" --until "2026-12-26 11:10:00"
 ```
 
-- **Design:** validate the two arguments with the same shape-checking
-  idea as the log regex (or a tiny hand-written parser — no new crate
-  needed). Because timestamps are zero-padded `YYYY-MM-DD HH:MM:SS`,
+- **Design (as built):** one `Filters` struct (`level`, `since`,
+  `until`) is used for *all* filtering — it replaced the lone
+  `Option<LogLevel>` parameter, so new filters compose instead of
+  piling up parameters. Bounds are `Option<&str>` borrowed from the
+  CLI arguments via `as_deref()`; the struct is `Copy`, so passing it
+  around is free and `main` stays the single owner of the strings.
+- **The core trick:** validate each bound's *shape* once
+  (`is_valid_timestamp` in `log.rs`, hand-checked byte positions — no
+  regex, no allocation, same definition of "timestamp" as the parser).
+  Because timestamps are zero-padded `YYYY-MM-DD HH:MM:SS`,
   **lexicographic string order == chronological order**, so
-  `entry.timestamp >= since` is a correct, allocation-free comparison.
-- **Where it slots in:** one more predicate next to the level filter in
-  `analyze_files`; inclusive bounds (`>= since && <= until`).
-- **Edge cases to test:** equal bounds, inverted range (error message?),
-  malformed `--since` values, entries exactly on the boundary.
-- **Interview angle:** exploiting a format invariant; filter placement
-  (after parse — you need a valid timestamp — before record).
+  `entry.timestamp >= since && entry.timestamp <= until` is exact.
+- **Fail fast:** `Filters::validate()` runs before any file is opened.
+  Malformed values and inverted ranges (`--since` after `--until`)
+  produce errors naming the flag, e.g.
+  `invalid date range: --since '…' is after --until '…'`.
+- **Where it slots in:** `Filters::accepts(&entry)` next to the level
+  check in `analyze_files` — after parsing (valid timestamp guaranteed
+  by the regex), before `record`. Inclusive on both ends.
+- **Tests:** `date_range_bounds_are_inclusive` (entries exactly on both
+  bounds count; one second outside does not), open-ended
+  `since`-only/`until`-only ranges, composition with `--level`,
+  malformed and inverted ranges rejected — plus end-to-end CLI tests
+  for the JSON output and error messages.
+- **Interview angle:** exploiting a format invariant instead of pulling
+  in a date crate; designing a small `Copy` filter type that borrows
+  instead of cloning; validating user input at the boundary, once,
+  with messages that name the flag.
 
 ### Option C — Keyword search (`--contains TEXT`)
 
@@ -415,13 +449,12 @@ cargo run -- samples/app.log --contains timeout      # case-insensitive
 | --- | --- | --- | --- |
 | New CLI surface | positional `Vec` | two `Option<String>` | one `Option<String>` |
 | Core concept taught | aggregation, generics | string-order invariant, boundaries | predicate composition |
-| Risk | lowest (done) | medium (validation) | low |
+| Risk | lowest (done) | medium (done — validation included) | low |
 | "Wow" in interview | ★★☆ | ★★★ | ★★☆ |
 
-My recommendation: **B** if you want the strongest interview story,
-**C** if you want the fastest win, **A** if you'd rather go deep on the
-already-built feature (next step inside A: an optional per-file
-breakdown section).
+Status: **A** and **B** are implemented and tested. **C** is the next
+step whenever you want it (it slots into `Filters::accepts` the same
+way), as is a per-file breakdown inside A.
 
 ---
 
@@ -480,9 +513,10 @@ integration tests that run the real binary via
 `CARGO_BIN_EXE_log-analyzer` (exit codes, stderr text, `--json`
 end-to-end), and CI running `cargo fmt --check`, `cargo clippy …
 -D warnings` and `cargo test` on every push. Next improvements, in
-order: date-range filtering (Option B above), graceful handling of
-invalid-UTF-8 lines (count as skipped instead of aborting), and real
-calendar validation of timestamps.
+order: keyword search (Option C above — it slots into
+`Filters::accepts`), graceful handling of invalid-UTF-8 lines (count
+as skipped instead of aborting), and real calendar validation of
+timestamps.
 
 Bonus follow-up they may ask — *"Why is the top-messages output
 deterministic even though HashMap order is random?"* Because we sort by

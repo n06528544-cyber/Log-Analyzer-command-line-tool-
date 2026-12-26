@@ -97,6 +97,34 @@ impl LogEntry {
 pub const LOG_LINE_PATTERN: &str =
     r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (INFO|WARN|ERROR) (.+)$";
 
+/// Does `s` have the exact timestamp shape `YYYY-MM-DD HH:MM:SS`?
+///
+/// Like the log parser, this checks *shape only*, not calendar sanity:
+/// `"2026-99-40 25:61:00"` passes. Keeping one consistent definition of
+/// "looks like a timestamp" everywhere is deliberate (see README
+/// limitations).
+///
+/// No allocation and no regex: the string is borrowed and its bytes are
+/// inspected by position — separators at fixed offsets, digits elsewhere.
+pub fn is_valid_timestamp(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    if bytes.len() != 19 {
+        return false;
+    }
+    for (i, byte) in bytes.iter().enumerate() {
+        let ok = match i {
+            4 | 7 => *byte == b'-',
+            10 => *byte == b' ',
+            13 | 16 => *byte == b':',
+            _ => byte.is_ascii_digit(),
+        };
+        if !ok {
+            return false;
+        }
+    }
+    true
+}
+
 /// Parse one line. Returns `None` if the line is malformed.
 ///
 /// Borrowing notes:
@@ -184,6 +212,27 @@ mod tests {
         assert_eq!(LogLevel::from_str("Error").unwrap(), LogLevel::Error);
         assert!(LogLevel::from_str("DEBUG").is_err());
         assert!(LogLevel::from_str("").is_err());
+    }
+
+    #[test]
+    fn timestamp_shape_check_accepts_well_shaped_timestamps() {
+        assert!(is_valid_timestamp("2026-12-26 10:05:40"));
+        assert!(is_valid_timestamp("1999-01-01 00:00:00"));
+        // Shape only, not calendar sanity: month 99 does not exist,
+        // but the *format* matches. Documented limitation, on purpose.
+        assert!(is_valid_timestamp("2026-99-40 25:61:00"));
+    }
+
+    #[test]
+    fn timestamp_shape_check_rejects_malformed_timestamps() {
+        assert!(!is_valid_timestamp(""));
+        assert!(!is_valid_timestamp("2026-12-26")); // date only, no time
+        assert!(!is_valid_timestamp("2026-12-26T10:05:40")); // 'T' separator
+        assert!(!is_valid_timestamp("2026-1-26 10:05:40")); // not zero-padded
+        assert!(!is_valid_timestamp("2026/12/26 10:05:40")); // wrong separators
+        assert!(!is_valid_timestamp("2026-12-26 10:05")); // missing seconds
+        assert!(!is_valid_timestamp("abcd-12-26 10:05:40")); // letters, not digits
+        assert!(!is_valid_timestamp("2026-12-26 10:05:4x")); // trailing junk digit
     }
 
     #[test]

@@ -30,6 +30,7 @@ Entries per hour:
 
 - Streaming analysis (constant memory, one line at a time)
 - Level filter: `--level ERROR` counts only `ERROR` entries
+- Date-range filter: `--since` / `--until` (inclusive, combinable with `--level`)
 - Most frequent messages with `--top N` (default `3`), ties broken
   alphabetically so output is deterministic
 - Entries per hour, always in chronological order
@@ -77,6 +78,10 @@ Arguments:
 Options:
   --level <LEVEL>    Only count entries with this level
                      (INFO, WARN or ERROR, any case)
+  --since <SINCE>    Only count entries at or after this timestamp
+                     (inclusive), e.g. "2026-12-26 10:00:00"
+  --until <UNTIL>    Only count entries at or before this timestamp
+                     (inclusive), e.g. "2026-12-26 11:00:00"
   --top <N>          Number of most frequent messages to show [default: 3]
   --json             Print the report as JSON instead of plain text
   -h, --help         Print help
@@ -106,7 +111,31 @@ Entries per hour:
   2026-12-26 11: 2
 ```
 
-Two files at once (the personal-feature extra — see
+A date range (bounds are inclusive — entries exactly at `--since` or
+`--until` are counted). Filters combine: here `--since`/`--until` alone:
+
+```console
+$ cargo run -- samples/app.log --since "2026-12-26 10:10:00" --until "2026-12-26 11:10:00"
+Log analysis report
+===================
+Files: samples/app.log
+Since: 2026-12-26 10:10:00
+Until: 2026-12-26 11:10:00
+Total entries: 6
+Errors: 3
+Skipped lines: 1
+
+Top 3 messages:
+  3 x Database timeout
+  1 x Disk space low
+  1 x Request completed
+
+Entries per hour:
+  2026-12-26 10: 3
+  2026-12-26 11: 3
+```
+
+Two files at once (another personal-feature extra — see
 [LEARNING_GUIDE.md](LEARNING_GUIDE.md)):
 
 ```console
@@ -138,6 +167,8 @@ $ cargo run -q -- samples/app.log --json
   "errors": 4,
   "skipped_lines": 1,
   "level_filter": null,
+  "since": null,
+  "until": null,
   "top_messages": [
     {
       "message": "Database timeout",
@@ -167,9 +198,20 @@ $ cargo run -q -- samples/app.log --json
 
 Behaviour worth knowing:
 
-- `--level` filters **before** counting: with `--level ERROR` the totals,
-  top messages and per-hour counts all describe error entries only.
-  Skipped (malformed) lines have no level, so they are always counted.
+- `--level`, `--since` and `--until` filter **before** counting: with
+  `--level ERROR` (or a date window) the totals, top messages and
+  per-hour counts all describe only the entries that pass *every* active
+  filter. Skipped (malformed) lines have no level or timestamp, so they
+  are always counted.
+- `--since`/`--until` values must have the exact shape
+  `YYYY-MM-DD HH:MM:SS` (the same shape check as the log format itself).
+  Bad shapes and inverted ranges (`--since` after `--until`) fail fast
+  with a helpful message before any file is opened:
+```console
+$ cargo run -q -- samples/app.log --since "2026-12-26 11:00:00" --until "2026-12-26 10:00:00"
+error: invalid date range: --since '2026-12-26 11:00:00' is after --until '2026-12-26 10:00:00'
+```
+
 - `--top 0` shows no messages. A `--top` larger than the number of
   distinct messages simply shows all of them.
 - An empty file is valid input: the report shows zeroes and `(none)`
@@ -197,7 +239,7 @@ Caused by:
    │  for each file: stream lines (BufReader)   │
    │    └─► parse_line (src/log.rs, regex)      │
    │          ├─ None  ─► skipped_lines += 1    │
-   │          └─ entry ─► level filter?         │
+   │          └─ entry ─► Filters::accepts?     │
    │                        └─► LogStats::record│
    │              counters + HashMap messages   │
    │              + BTreeMap hours (sorted!)    │
@@ -219,6 +261,7 @@ Design choices, briefly:
 | `HashMap<String, usize>` for messages | O(1) counting per distinct message |
 | `BTreeMap<String, usize>` for hours | Iterates in key order, and `"YYYY-MM-DD HH"` sorts chronologically — sorted output for free |
 | Alphabetical tie-break in `--top` | HashMap order is random; without it output (and tests) would flap |
+| String comparison for `--since`/`--until` | Zero-padded timestamps sort chronologically as strings — exact, allocation-free, no date crate needed |
 | Renderers return `String` | Testable without capturing stdout; `main` owns all printing |
 | `anyhow` + `context(...)` at I/O boundaries | Errors say *which file* failed and *why*; no `unwrap` in production code |
 
@@ -263,23 +306,27 @@ built, linted and tested in GitHub Actions on every push (see
   lines, wrong date shapes, unknown levels and missing messages
 - Counting totals, errors and skipped lines
 - The `--level` filter (including that skipped lines are still counted)
+- The `--since`/`--until` date-range filter: inclusive boundary entries,
+  open-ended ranges, combination with `--level`, malformed and inverted
+  ranges rejected with helpful messages
 - Top-message ordering, including the alphabetical tie-break and `--top 0`
 - Per-hour buckets coming out in time order even if the file is unordered
 - Empty files producing zeroes instead of crashing
 - Several files combining into one report
 - Missing files failing with a helpful message (not a panic)
-- The real binary end-to-end: text mode, `--json --level`, exit codes
+- The real binary end-to-end: text mode, `--json --level`, date ranges,
+  exit codes and error messages
 
 ## Limitations & future ideas
 
-- Dates/times are shape-checked only (`2026-99-40` passes). Real calendar
+- Dates/times are shape-checked only (`2026-99-40` passes) — in log
+  lines and in `--since`/`--until` arguments alike. Real calendar
   validation would need a date-handling crate.
 - A line containing invalid UTF-8 aborts the run with a read error
   (`BufRead::lines` is UTF-8 based). Handling that gracefully — counting
   the line as skipped — is a good next improvement.
-- Ideas sketched as next features: date-range filtering
-  (`--since`/`--until`) and keyword search (`--contains`). Both are
-  designed and interview-ready in [LEARNING_GUIDE.md](LEARNING_GUIDE.md).
+- Next feature idea, designed and interview-ready in
+  [LEARNING_GUIDE.md](LEARNING_GUIDE.md): keyword search (`--contains`).
 
 ## Dependencies
 

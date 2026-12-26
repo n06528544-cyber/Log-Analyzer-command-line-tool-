@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log Analyzer — Rust CLI with live browser demo</title>
+<meta name="description" content="A streaming Rust CLI that summarises log files: totals, errors, top messages, entries per hour — with --level and --since/--until filters and JSON output. Try the live demo in your browser.">
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #121a2e;
+    --panel-2: #0e1526;
+    --border: #24304d;
+    --text: #e6ebf5;
+    --muted: #93a1bd;
+    --accent: #ff8a5c;
+    --accent-dark: #dea584;
+    --ok: #7ee787;
+    --bad: #ff7b72;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: var(--sans); line-height: 1.6;
+  }
+  a { color: var(--accent); }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 0 20px; }
+  header {
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(255,138,92,.08), transparent);
+  }
+  nav {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 16px 0;
+  }
+  .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: .02em; color: var(--text); text-decoration: none; }
+  .brand:hover { text-decoration: none; }
+  .brand .🦀 { color: var(--accent); }
+  nav .spacer { flex: 1; }
+  nav a.navlink { color: var(--muted); text-decoration: none; font-size: .95rem; }
+  nav a.navlink:hover { color: var(--text); }
+  .hero { padding: 56px 0 36px; }
+  .hero h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.15; margin: 0 0 14px; }
+  .hero h1 .hl { color: var(--accent); }
+  .hero p.lede { font-size: 1.15rem; color: var(--muted); max-width: 44rem; margin: 0 0 26px; }
+  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    display: inline-block; padding: 10px 18px; border-radius: 8px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    cursor: pointer; text-decoration: none; font-family: var(--sans); font-size: .95rem;
+  }
+  .btn:hover { text-decoration: none; border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #1a0e06; }
+  .btn.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+  .install-chip {
+    font-family: var(--mono); font-size: .85rem; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: var(--ok);
+  }
+  section { padding: 34px 0; }
+  section h2 { font-size: 1.5rem; margin: 0 0 8px; }
+  section .sub { color: var(--muted); margin: 0 0 20px; max-width: 46rem; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px;
+  }
+  label { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  textarea, select, input[type="text"], input[type="number"] {
+    width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    font-family: var(--mono); font-size: .9rem;
+  }
+  textarea:focus, select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  textarea { min-height: 190px; resize: vertical; }
+  .controls {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px; margin: 16px 0;
+  }
+  .toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 6px 0 16px; }
+  .toolbar .spacer { flex: 1; }
+  .file-label { font-size: .85rem; color: var(--muted); font-family: var(--mono); }
+  fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px 8px; margin: 0; }
+  legend { font-size: .8rem; color: var(--muted); padding: 0 4px; }
+  fieldset label { display: inline; font-weight: 400; color: var(--text); margin-right: 14px; }
+  .error-box {
+    border: 1px solid var(--bad); background: rgba(255,123,114,.1); color: var(--bad);
+    border-radius: 8px; padding: 12px 16px; font-family: var(--mono); font-size: .9rem; margin-bottom: 16px;
+  }
+  pre.output {
+    background: #070b16; border: 1px solid var(--border); border-radius: 10px;
+    padding: 18px; overflow-x: auto; font-family: var(--mono); font-size: .88rem;
+    line-height: 1.55; color: #c9d4e8; min-height: 120px; margin: 0;
+  }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .card h3 { margin: 0 0 8px; font-size: 1.02rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .93rem; }
+  .card code, p code, li code { font-family: var(--mono); font-size: .85em; color: var(--accent-dark); }
+  .cmd { background: #070b16; border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; overflow-x: auto; }
+  .cmd pre { margin: 0; font-family: var(--mono); font-size: .88rem; color: #c9d4e8; }
+  .cmd .comment { color: var(--muted); }
+  .pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .step { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .step .n { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+  .step h3 { margin: 6px 0 6px; font-size: 1rem; }
+  .step p { margin: 0; color: var(--muted); font-size: .9rem; }
+  footer { border-top: 1px solid var(--border); padding: 28px 0 44px; color: var(--muted); font-size: .9rem; }
+  footer .links { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 8px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <nav aria-label="Main">
+      <a class="brand" href="#top"><span class="🦀" aria-hidden="true">🦀</span> Log Analyzer</a>
+      <span class="spacer"></span>
+      <a class="navlink" href="#demo">Live demo</a>
+      <a class="navlink" href="#features">Features</a>
+      <a class="navlink" href="#usage">Usage</a>
+      <a class="navlink" href="https://github.com/n06528544-cyber/Log-Analyzer-command-line-tool-">GitHub</a>
+    </nav>
+    <div class="hero" id="top">
+      <h1>A tiny Rust CLI that <span class="hl">reads logs</span> like a stream</h1>
+      <p class="lede">
+        Streaming log analyser in Rust: total entries, errors, skipped lines,
+        most frequent messages, and entries per hour — with
+        <code>--level</code> and inclusive <code>--since</code>/<code>--until</code>
+        date-range filtering, multi-file reports, and JSON output.
+        Below is a live in-browser demo running the same logic.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="#demo">Try the live demo</a>
+        <a class="btn" href="https://github.com/n06528544-cyber/Log-Analyzer-command-line-tool-">View source on GitHub</a>
+        <span class="install-chip">cargo run -- samples/app.log</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section id="demo" aria-labelledby="demo-title">
+    <h2 id="demo-title">Live demo (runs entirely in your browser)</h2>
+    <p class="sub">
+      Paste log lines, pick filters, and get the same report the CLI prints.
+      Nothing leaves your browser. Format per line:
+      <code>2026-12-26 10:05:40 ERROR Database timeout</code> —
+      malformed lines are counted as <em>skipped</em>, never fatal.
+    </p>
+
+    <div class="panel">
+      <label for="logInput">Log contents</label>
+      <textarea id="logInput" spellcheck="false" aria-describedby="fileLabel">2026-12-26 10:05:40 INFO Server started
+2026-12-26 10:06:02 INFO User alice logged in
+2026-12-26 10:07:15 WARN Disk space low
+2026-12-26 10:12:44 ERROR Database timeout
+2026-12-26 10:15:03 ERROR Database timeout
+2026-12-26 10:20:31 INFO Request completed
+this line is not a log line
+2026-12-26 11:02:10 WARN Disk space low
+2026-12-26 11:05:55 ERROR Database timeout
+2026-12-26 11:09:20 INFO Server started
+2026-12-26 11:30:00 ERROR Connection refused
+2026-12-26 11:45:12 INFO Request completed</textarea>
+
+      <div class="controls">
+        <div>
+          <label for="levelSelect">Level (<code>--level</code>)</label>
+          <select id="levelSelect">
+            <option value="">All levels</option>
+            <option value="INFO">INFO</option>
+            <option value="WARN">WARN</option>
+            <option value="ERROR">ERROR</option>
+          </select>
+        </div>
+        <div>
+          <label for="sinceInput">Since, inclusive (<code>--since</code>)</label>
+          <input type="text" id="sinceInput" placeholder="2026-12-26 10:00:00" spellcheck="false">
+        </div>
+        <div>
+          <label for="untilInput">Until, inclusive (<code>--until</code>)</label>
+          <input type="text" id="untilInput" placeholder="2026-12-26 11:59:59" spellcheck="false">
+        </div>
+        <div>
+          <label for="topInput">Top N messages (<code>--top</code>)</label>
+          <input type="number" id="topInput" value="3" min="0" step="1">
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button type="button" class="btn primary" id="analyzeBtn">Analyze</button>
+        <button type="button" class="btn" id="sampleBtn">Reset to sample</button>
+        <label class="btn" for="fileInput" style="margin:0">Load a .log file…</label>
+        <input type="file" id="fileInput" accept=".log,.txt,text/plain" class="hidden">
+        <span class="file-label" id="fileLabel">samples/app.log (built-in sample)</span>
+        <span class="spacer"></span>
+        <fieldset>
+          <legend>Output format</legend>
+          <label><input type="radio" name="format" id="formatText" checked> Text</label>
+          <label><input type="radio" name="format" id="formatJson"> JSON</label>
+        </fieldset>
+      </div>
+
+      <div class="error-box hidden" id="errorBox" role="alert"></div>
+      <pre class="output" id="output" aria-live="polite"></pre>
+    </div>
+  </section>
+
+  <section id="features" aria-labelledby="features-title">
+    <h2 id="features-title">Features</h2>
+    <p class="sub">The same behaviours as the Rust binary — this demo mirrors them in JavaScript.</p>
+    <div class="cards">
+      <div class="card">
+        <h3>Streaming analysis</h3>
+        <p>The CLI reads <code>BufReader::lines()</code> — one line at a time, constant memory for any file size. It never loads the whole log.</p>
+      </div>
+      <div class="card">
+        <h3>Level + date-range filters</h3>
+        <p><code>--level ERROR</code> and inclusive <code>--since</code>/<code>--until</code> bounds combine. Zero-padded timestamps compare correctly as strings — no date library needed.</p>
+      </div>
+      <div class="card">
+        <h3>Deterministic top messages</h3>
+        <p>Counts sort by frequency with an alphabetical tie-break, so <code>--top 3</code> is identical on every run despite randomised <code>HashMap</code> order.</p>
+      </div>
+      <div class="card">
+        <h3>Entries per hour</h3>
+        <p>A <code>BTreeMap</code> keyed by <code>YYYY-MM-DD HH</code> iterates chronologically for free — sorted output without a sorting step.</p>
+      </div>
+      <div class="card">
+        <h3>JSON output</h3>
+        <p><code>--json</code> emits the same report for scripts and <code>jq</code>. Filters actually applied are echoed back as fields.</p>
+      </div>
+      <div class="card">
+        <h3>Several files, one report</h3>
+        <p><code>cargo run -- app.log db.log</code> aggregates counters across files; malformed lines are counted as skipped, never fatal.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="usage" aria-labelledby="usage-title">
+    <h2 id="usage-title">Run the real CLI</h2>
+    <p class="sub">Requires a stable Rust toolchain (<code>cargo</code>). 30 automated tests cover parsing, filtering, boundary cases, and end-to-end CLI behaviour.</p>
+    <div class="cmd"><pre><span class="comment"># clone, then count everything in the sample log</span>
+cargo run -- samples/app.log
+
+<span class="comment"># only errors, in a date window, as JSON</span>
+cargo run -q -- samples/app.log --level ERROR \
+  --since "2026-12-26 10:10:00" --until "2026-12-26 11:10:00" --json
+
+<span class="comment"># tests, formatting, linting</span>
+cargo test
+cargo fmt --all --check
+cargo clippy --all-targets --all-features -- -D warnings</pre></div>
+  </section>
+
+  <section aria-labelledby="how-title">
+    <h2 id="how-title">How it works</h2>
+    <p class="sub">Four small stages, each testable on its own — parsing knows nothing about files, rendering knows nothing about regexes.</p>
+    <div class="pipeline">
+      <div class="step"><span class="n">01</span><h3>Parse</h3><p>One compiled regex recognises <code>YYYY-MM-DD HH:MM:SS LEVEL message</code> and captures each field. No match ⇒ skipped.</p></div>
+      <div class="step"><span class="n">02</span><h3>Filter</h3><p>A borrowed <code>Filters</code> view (level + date bounds) decides whether an entry counts. Bounds are inclusive and validated up front.</p></div>
+      <div class="step"><span class="n">03</span><h3>Aggregate</h3><p>Counters plus a <code>HashMap</code> of messages and a sorted <code>BTreeMap</code> of hours. Lines themselves are never stored.</p></div>
+      <div class="step"><span class="n">04</span><h3>Render</h3><p>Pure functions turn the summary into text or JSON. <code>main</code> owns all printing and exit codes.</p></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://github.com/n06528544-cyber/Log-Analyzer-command-line-tool-">GitHub repository</a>
+      <a href="https://github.com/n06528544-cyber/Log-Analyzer-command-line-tool-/blob/main/README.md">README</a>
+      <a href="https://github.com/n06528544-cyber/Log-Analyzer-command-line-tool-/blob/main/LEARNING_GUIDE.md">Learning guide</a>
+      <img src="https://github.com/n06528544-cyber/Log-Analyzer-command-line-tool-/actions/workflows/ci.yml/badge.svg" alt="CI status" height="20">
+    </div>
+    <p>Built with Rust · clap · regex · serde · anyhow · MIT licensed</p>
+  </div>
+</footer>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------------------
+// Pure analysis logic — mirrors src/log.rs + src/analyze.rs + src/report.rs
+// so this page behaves exactly like the Rust CLI (minus file arguments).
+// Kept free of DOM access so it can be unit-tested under Node as well.
+// ---------------------------------------------------------------------------
+
+const LOG_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (INFO|WARN|ERROR) (.+)$/;
+
+// Same shape-only check as the Rust is_valid_timestamp().
+function isValidTimestamp(s) {
+  if (s.length !== 19) return false;
+  for (let i = 0; i < 19; i++) {
+    const c = s[i];
+    if (i === 4 || i === 7) { if (c !== "-") return false; }
+    else if (i === 10) { if (c !== " ") return false; }
+    else if (i === 13 || i === 16) { if (c !== ":") return false; }
+    else if (c < "0" || c > "9") { return false; }
+  }
+  return true;
+}
+
+function analyzeLog(text, options) {
+  const opts = options || {};
+  const level = opts.level || null;
+  const since = opts.since || null;
+  const until = opts.until || null;
+  let top = opts.top == null ? 3 : opts.top;
+  if (!Number.isFinite(top) || top < 0) top = 0;
+  top = Math.floor(top);
+  const fileLabel = opts.fileLabel || "pasted log";
+
+  // Fail fast on unusable filter values, exactly like the CLI.
+  const checks = [["--since", since], ["--until", until]];
+  for (const [flag, value] of checks) {
+    if (value !== null && !isValidTimestamp(value)) {
+      return { error: "invalid " + flag + " timestamp '" + value + "': expected YYYY-MM-DD HH:MM:SS" };
+    }
+  }
+  if (since !== null && until !== null && since > until) {
+    return { error: "invalid date range: --since '" + since + "' is after --until '" + until + "'" };
+  }
+
+  let total = 0, errors = 0, skipped = 0;
+  const messages = new Map();
+  const hours = new Map();
+
+  const lines = text.split("\n");
+  // Rust's BufRead::lines() yields no phantom final line after a trailing
+  // newline — drop the empty tail element the same way.
+  if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+
+  for (const rawLine of lines) {
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    const m = line.match(LOG_RE);
+    if (!m) { skipped++; continue; }
+    const timestamp = m[1] + " " + m[2];
+    const entryLevel = m[3];
+    const message = m[4];
+
+    if (level !== null && entryLevel !== level) continue;
+    if (since !== null && timestamp < since) continue;
+    if (until !== null && timestamp > until) continue;
+
+    total++;
+    if (entryLevel === "ERROR") errors++;
+    messages.set(message, (messages.get(message) || 0) + 1);
+    const hour = timestamp.slice(0, 13);
+    hours.set(hour, (hours.get(hour) || 0) + 1);
+  }
+
+  const topMessages = Array.from(messages.entries())
+    .map(([message, count]) => ({ message: message, count: count }))
+    .sort((a, b) => (b.count - a.count) || (a.message < b.message ? -1 : a.message > b.message ? 1 : 0))
+    .slice(0, top);
+
+  const perHour = Array.from(hours.entries())
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([hour, count]) => ({ hour: hour, count: count }));
+
+  const report = {
+    total_entries: total,
+    errors: errors,
+    skipped_lines: skipped,
+    level_filter: level,
+    since: since,
+    until: until,
+    top_messages: topMessages,
+    entries_per_hour: perHour
+  };
+
+  let out = "";
+  out += "Log analysis report\n";
+  out += "===================\n";
+  out += "Files: " + fileLabel + "\n";
+  if (level !== null) out += "Level filter: " + level + "\n";
+  if (since !== null) out += "Since: " + since + "\n";
+  if (until !== null) out += "Until: " + until + "\n";
+  out += "Total entries: " + total + "\n";
+  out += "Errors: " + errors + "\n";
+  out += "Skipped lines: " + skipped + "\n";
+  out += "\nTop " + top + " messages:\n";
+  if (topMessages.length === 0) {
+    out += "  (none)\n";
+  } else {
+    for (const item of topMessages) out += "  " + item.count + " x " + item.message + "\n";
+  }
+  out += "\nEntries per hour:\n";
+  if (perHour.length === 0) {
+    out += "  (none)\n";
+  } else {
+    for (const item of perHour) out += "  " + item.hour + ": " + item.count + "\n";
+  }
+
+  return { report: report, text: out.replace(/\n$/, ""), json: JSON.stringify(report, null, 2) };
+}
+
+// ---------------------------------------------------------------------------
+// Browser wiring (skipped under Node, where `document` does not exist).
+// ---------------------------------------------------------------------------
+if (typeof document !== "undefined") {
+  const logInput = document.getElementById("logInput");
+  const levelSelect = document.getElementById("levelSelect");
+  const sinceInput = document.getElementById("sinceInput");
+  const untilInput = document.getElementById("untilInput");
+  const topInput = document.getElementById("topInput");
+  const output = document.getElementById("output");
+  const errorBox = document.getElementById("errorBox");
+  const fileLabel = document.getElementById("fileLabel");
+  const formatJson = document.getElementById("formatJson");
+  const initialSample = logInput.value;
+  let currentLabel = "samples/app.log (built-in sample)";
+
+  function run() {
+    const result = analyzeLog(logInput.value, {
+      level: levelSelect.value || null,
+      since: sinceInput.value.trim() || null,
+      until: untilInput.value.trim() || null,
+      top: parseInt(topInput.value, 10),
+      fileLabel: currentLabel
+    });
+    if (result.error) {
+      errorBox.textContent = "error: " + result.error;
+      errorBox.hidden = false;
+      output.textContent = "";
+      return;
+    }
+    errorBox.hidden = true;
+    output.textContent = formatJson.checked ? result.json : result.text;
+  }
+
+  document.getElementById("analyzeBtn").addEventListener("click", run);
+  document.getElementById("sampleBtn").addEventListener("click", () => {
+    logInput.value = initialSample;
+    currentLabel = "samples/app.log (built-in sample)";
+    fileLabel.textContent = currentLabel;
+    run();
+  });
+  document.getElementById("fileInput").addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    file.text().then((contents) => {
+      logInput.value = contents;
+      currentLabel = file.name;
+      fileLabel.textContent = file.name;
+      run();
+    });
+  });
+  for (const el of [logInput, levelSelect, sinceInput, untilInput, topInput]) {
+    el.addEventListener("input", run);
+    el.addEventListener("change", run);
+  }
+  document.getElementById("formatText").addEventListener("change", run);
+  formatJson.addEventListener("change", run);
+
+  run(); // initial render with the built-in sample
+}
+</script>
+</body>
+</html>

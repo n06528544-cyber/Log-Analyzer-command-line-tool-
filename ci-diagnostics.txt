@@ -1,0 +1,146 @@
+===== CLIPPY (message-format short) =====
+[1m[92m    Updating[0m crates.io index
+[1m[92m Downloading[0m crates ...
+[1m[92m  Downloaded[0m anstyle-parse v1.0.1
+[1m[92m  Downloaded[0m anstream v1.0.1
+[1m[92m  Downloaded[0m anstyle v1.0.15
+[1m[92m  Downloaded[0m anstyle-query v1.1.6
+[1m[92m  Downloaded[0m is_terminal_polyfill v1.70.2
+[1m[92m  Downloaded[0m strsim v0.11.1
+[1m[92m  Downloaded[0m utf8parse v0.2.2
+[1m[92m  Downloaded[0m colorchoice v1.0.6
+[1m[92m  Downloaded[0m heck v0.5.0
+[1m[92m  Downloaded[0m itoa v1.0.19
+[1m[92m  Downloaded[0m aho-corasick v1.1.5
+[1m[92m  Downloaded[0m zmij v1.0.23
+[1m[92m  Downloaded[0m clap_lex v1.1.2
+[1m[92m  Downloaded[0m quote v1.0.47
+[1m[92m  Downloaded[0m unicode-ident v1.0.27
+[1m[92m  Downloaded[0m anyhow v1.0.105
+[1m[92m  Downloaded[0m clap_derive v4.6.9
+[1m[92m  Downloaded[0m proc-macro2 v1.0.109
+[1m[92m  Downloaded[0m serde_derive v1.0.230
+[1m[92m  Downloaded[0m serde_core v1.0.230
+[1m[92m  Downloaded[0m clap v4.6.10
+[1m[92m  Downloaded[0m serde v1.0.230
+[1m[92m  Downloaded[0m memchr v2.8.4
+[1m[92m  Downloaded[0m regex v1.13.2
+[1m[92m  Downloaded[0m serde_json v1.0.157
+[1m[92m  Downloaded[0m clap_builder v4.6.10
+[1m[92m  Downloaded[0m syn v3.0.10
+[1m[92m  Downloaded[0m regex-syntax v0.8.12
+[1m[92m  Downloaded[0m regex-automata v0.4.19
+[1m[92m   Compiling[0m proc-macro2 v1.0.109
+[1m[92m   Compiling[0m quote v1.0.47
+[1m[92m   Compiling[0m unicode-ident v1.0.27
+[1m[92m   Compiling[0m serde_core v1.0.230
+[1m[92m    Checking[0m memchr v2.8.4
+[1m[92m    Checking[0m utf8parse v0.2.2
+[1m[92m    Checking[0m is_terminal_polyfill v1.70.2
+[1m[92m    Checking[0m anstyle-parse v1.0.1
+[1m[92m   Compiling[0m zmij v1.0.23
+[1m[92m    Checking[0m anstyle-query v1.1.6
+[1m[92m    Checking[0m colorchoice v1.0.6
+[1m[92m    Checking[0m anstyle v1.0.15
+[1m[92m    Checking[0m aho-corasick v1.1.5
+[1m[92m    Checking[0m anstream v1.0.1
+[1m[92m   Compiling[0m heck v0.5.0
+[1m[92m   Compiling[0m serde v1.0.230
+[1m[92m   Compiling[0m syn v3.0.10
+[1m[92m   Compiling[0m serde_json v1.0.157
+[1m[92m   Compiling[0m anyhow v1.0.105
+[1m[92m    Checking[0m regex-syntax v0.8.12
+[1m[92m    Checking[0m clap_lex v1.1.2
+[1m[92m    Checking[0m strsim v0.11.1
+[1m[92m    Checking[0m clap_builder v4.6.10
+[1m[92m    Checking[0m regex-automata v0.4.19
+[1m[92m    Checking[0m itoa v1.0.19
+[1m[92m   Compiling[0m serde_derive v1.0.230
+[1m[92m   Compiling[0m clap_derive v4.6.9
+[1m[92m    Checking[0m regex v1.13.2
+[1m[92m    Checking[0m clap v4.6.10
+[1m[92m    Checking[0m log-analyzer v1.0.0 (/home/runner/work/Log-Analyzer-command-line-tool-/Log-Analyzer-command-line-tool-)
+src/report.rs:142:20: [1m[91merror[E0283][0m: type annotations needed: cannot infer type of the type parameter `P` declared on the function `render_text`
+src/report.rs:149:20: [1m[91merror[E0283][0m: type annotations needed: cannot infer type of the type parameter `P` declared on the function `render_text`
+[1m[91merror[0m: could not compile `log-analyzer` (bin "log-analyzer" test) due to 2 previous errors
+===== CARGO TEST =====
+[1m[92m   Compiling[0m memchr v2.8.4
+[1m[92m   Compiling[0m utf8parse v0.2.2
+[1m[92m   Compiling[0m anstyle v1.0.15
+[1m[92m   Compiling[0m anstyle-query v1.1.6
+[1m[92m   Compiling[0m anstyle-parse v1.0.1
+[1m[92m   Compiling[0m colorchoice v1.0.6
+[1m[92m   Compiling[0m is_terminal_polyfill v1.70.2
+[1m[92m   Compiling[0m serde_core v1.0.230
+[1m[92m   Compiling[0m anstream v1.0.1
+[1m[92m   Compiling[0m clap_lex v1.1.2
+[1m[92m   Compiling[0m strsim v0.11.1
+[1m[92m   Compiling[0m regex-syntax v0.8.12
+[1m[92m   Compiling[0m aho-corasick v1.1.5
+[1m[92m   Compiling[0m clap_builder v4.6.10
+[1m[92m   Compiling[0m regex-automata v0.4.19
+[1m[92m   Compiling[0m zmij v1.0.23
+[1m[92m   Compiling[0m itoa v1.0.19
+[1m[92m   Compiling[0m serde_json v1.0.157
+[1m[92m   Compiling[0m serde v1.0.230
+[1m[92m   Compiling[0m clap v4.6.10
+[1m[92m   Compiling[0m anyhow v1.0.105
+[1m[92m   Compiling[0m regex v1.13.2
+[1m[92m   Compiling[0m log-analyzer v1.0.0 (/home/runner/work/Log-Analyzer-command-line-tool-/Log-Analyzer-command-line-tool-)
+[1m[91merror[E0283][0m[1m: type annotations needed[0m
+   [1m[94m--> [0msrc/report.rs:142:20
+    [1m[94m|[0m
+[1m[94m142[0m [1m[94m|[0m         let text = render_text(&stats, &[], Some(LogLevel::Error), 3);
+    [1m[94m|[0m                    [1m[91m^^^^^^^^^^^[0m         [1m[94m---[0m [1m[94mtype must be known at this point[0m
+    [1m[94m|[0m                    [1m[91m|[0m
+    [1m[94m|[0m                    [1m[91mcannot infer type of the type parameter `P` declared on the function `render_text`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: multiple `impl`s satisfying `_: AsRef<std::path::Path>` found in the following crates: `clap_builder`, `std`:
+            - impl AsRef<std::path::Path> for OsString;
+            - impl AsRef<std::path::Path> for PathBuf;
+            - impl AsRef<std::path::Path> for clap::builder::OsStr;
+            - impl AsRef<std::path::Path> for clap::builder::Str;
+            - impl AsRef<std::path::Path> for std::ffi::OsStr;
+            - impl AsRef<std::path::Path> for std::path::Path;
+            - impl AsRef<std::path::Path> for std::string::String;
+            - impl AsRef<std::path::Path> for str;
+[1m[92mnote[0m: required by a bound in `report::render_text`
+   [1m[94m--> [0msrc/report.rs:41:23
+    [1m[94m|[0m
+[1m[94m 41[0m [1m[94m|[0m pub fn render_text<P: AsRef<Path>>(
+    [1m[94m|[0m                       [1m[92m^^^^^^^^^^^[0m [1m[92mrequired by this bound in `render_text`[0m
+[1m[96mhelp[0m: consider specifying a concrete type for the type parameter `P`
+    [1m[94m|[0m
+[1m[94m142[0m [1m[94m| [0m        let text = render_text[92m::</* Type */>[0m(&stats, &[], Some(LogLevel::Error), 3);
+    [1m[94m|[0m                               [92m++++++++++++++[0m
+
+[1m[91merror[E0283][0m[1m: type annotations needed[0m
+   [1m[94m--> [0msrc/report.rs:149:20
+    [1m[94m|[0m
+[1m[94m149[0m [1m[94m|[0m         let text = render_text(&stats, &[], None, 3);
+    [1m[94m|[0m                    [1m[91m^^^^^^^^^^^[0m         [1m[94m---[0m [1m[94mtype must be known at this point[0m
+    [1m[94m|[0m                    [1m[91m|[0m
+    [1m[94m|[0m                    [1m[91mcannot infer type of the type parameter `P` declared on the function `render_text`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: multiple `impl`s satisfying `_: AsRef<std::path::Path>` found in the following crates: `clap_builder`, `std`:
+            - impl AsRef<std::path::Path> for OsString;
+            - impl AsRef<std::path::Path> for PathBuf;
+            - impl AsRef<std::path::Path> for clap::builder::OsStr;
+            - impl AsRef<std::path::Path> for clap::builder::Str;
+            - impl AsRef<std::path::Path> for std::ffi::OsStr;
+            - impl AsRef<std::path::Path> for std::path::Path;
+            - impl AsRef<std::path::Path> for std::string::String;
+            - impl AsRef<std::path::Path> for str;
+[1m[92mnote[0m: required by a bound in `report::render_text`
+   [1m[94m--> [0msrc/report.rs:41:23
+    [1m[94m|[0m
+[1m[94m 41[0m [1m[94m|[0m pub fn render_text<P: AsRef<Path>>(
+    [1m[94m|[0m                       [1m[92m^^^^^^^^^^^[0m [1m[92mrequired by this bound in `render_text`[0m
+[1m[96mhelp[0m: consider specifying a concrete type for the type parameter `P`
+    [1m[94m|[0m
+[1m[94m149[0m [1m[94m| [0m        let text = render_text[92m::</* Type */>[0m(&stats, &[], None, 3);
+    [1m[94m|[0m                               [92m++++++++++++++[0m
+
+[1mFor more information about this error, try `rustc --explain E0283`.[0m
+[1m[91merror[0m: could not compile `log-analyzer` (bin "log-analyzer" test) due to 2 previous errors
+[1m[33mwarning[0m: build failed, waiting for other jobs to finish...

@@ -1,0 +1,4 @@
+2026-12-26 11:50:01 ERROR Database timeout
+2026-12-26 12:01:10 INFO Database backup completed
+not a log line either
+2026-12-26 12:05:44 WARN Slow query detected

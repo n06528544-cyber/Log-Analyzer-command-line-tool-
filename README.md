@@ -346,7 +346,9 @@ built, linted and tested in GitHub Actions on every push (see
 live, in-browser version of the same analysis (paste logs, apply
 `--level`/`--since`/`--until`/`--top` filters, view text or JSON output).
 It has no build step: deploy the `web/` folder as-is (on Vercel, set the
-project root directory to `web/`).
+project root directory to `web/`):
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/n06528544-cyber/Log-Analyzer-command-line-tool-&root-directory=web&project-name=log-analyzer)
 
 ## License
 

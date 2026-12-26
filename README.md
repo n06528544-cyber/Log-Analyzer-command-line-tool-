@@ -275,6 +275,9 @@ Design choices, briefly:
 ├── samples/
 │   ├── app.log            # demo input (11 valid lines, 1 malformed)
 │   └── db.log             # second demo file for multi-file runs
+├── web/
+│   └── index.html         # static demo page (live in-browser analyser;
+│                          # deploy to Vercel with root directory `web/`)
 ├── src/
 │   ├── main.rs            # clap CLI definition + program glue
 │   ├── log.rs             # LogLevel, LogEntry, parse_line (+ unit tests)
@@ -336,6 +339,14 @@ built, linted and tested in GitHub Actions on every push (see
 | [`regex`](https://crates.io/crates/regex) | Recognising well-formed log lines |
 | [`serde`](https://crates.io/crates/serde) + [`serde_json`](https://crates.io/crates/serde_json) | JSON output |
 | [`anyhow`](https://crates.io/crates/anyhow) | Error handling with context |
+
+## Web demo
+
+[`web/index.html`](web/index.html) is a self-contained static page with a
+live, in-browser version of the same analysis (paste logs, apply
+`--level`/`--since`/`--until`/`--top` filters, view text or JSON output).
+It has no build step: deploy the `web/` folder as-is (on Vercel, set the
+project root directory to `web/`).
 
 ## License
 

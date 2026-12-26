@@ -65,8 +65,9 @@ fn json_mode_and_level_filter_work_together() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let value: serde_json::Value =
         serde_json::from_str(&stdout).expect("stdout must be one JSON document");
-    assert_eq!(value["total_entries"], 3);
-    assert_eq!(value["errors"], 3);
+    // SAMPLE has 2 ERROR entries (and 1 INFO, filtered out).
+    assert_eq!(value["total_entries"], 2);
+    assert_eq!(value["errors"], 2);
     assert_eq!(value["skipped_lines"], 1);
     assert_eq!(value["level_filter"], "ERROR");
 

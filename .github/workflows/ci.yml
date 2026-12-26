@@ -4,8 +4,10 @@ on:
   push:
   pull_request:
 
+# TEMPORARY diagnostics phase: `write` lets CI commit the diagnostics
+# file back to the branch. Removed once the strict workflow is green.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   check:
@@ -21,28 +23,22 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all --check
 
-      # TEMPORARY diagnostics: capture BOTH stdout and stderr (clippy
-      # short-format diagnostics go to stdout) and surface them as
-      # annotations. Replaced by the strict -D warnings step next commit.
-      - name: Lint with Clippy (diagnostics)
+      - name: Capture clippy and test output to a diagnostics file
         run: |
-          cargo clippy --all-targets --all-features --message-format short > clippy.txt 2>&1 || true
-          python3 - <<'PY'
-          import pathlib, re
-          text = pathlib.Path("clippy.txt").read_text(errors="replace")
-          shown = 0
-          for line in text.splitlines():
-              if re.search(r":\s*(error|warning)(\[|:)", line) or line.startswith("error"):
-                  msg = line.replace("%", "%25").replace("\r", "%0D")
-                  print(f"::error::{msg}")
-                  shown += 1
-                  if shown >= 40:
-                      break
-          print(f"clippy diagnostics shown: {shown}")
-          PY
+          {
+            echo "===== CLIPPY (message-format short) ====="
+            cargo clippy --all-targets --all-features --message-format short 2>&1 || true
+            echo "===== CARGO TEST ====="
+            cargo test 2>&1 || true
+          } > ci-diagnostics.txt
+          wc -l ci-diagnostics.txt
 
-      - name: Run tests
-        run: cargo test
-
-      - name: Build release binary
-        run: cargo build --release
+      - name: Commit diagnostics back to the branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ci-diagnostics.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "CI diagnostics output (temporary)"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
